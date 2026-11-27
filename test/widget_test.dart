@@ -36,6 +36,8 @@ void main() {
     expect(find.text('رزرو آنلاین'), findsWidgets);
     expect(find.text('پیگیری'), findsOneWidget);
 
+    await tester.drag(find.byType(ListView).first, const Offset(0, -500));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('باشگاه VIP رایان گاردن'));
     await tester.pumpAndSettle();
     expect(find.text('تجربه‌ای خاص‌تر در رایان گاردن'), findsOneWidget);
