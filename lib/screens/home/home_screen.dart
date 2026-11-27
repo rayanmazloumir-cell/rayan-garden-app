@@ -101,9 +101,9 @@ class _Hero extends StatelessWidget {
                   Text(english ? 'Photography garden and cafe on Haraz Road.' : 'باغ عکاسی و کافه در جاده هراز، آمل.', style: const TextStyle(color: Colors.white, height: 1.6)),
                   const SizedBox(height: 16),
                   Row(children: [
-                    ElevatedButton(onPressed: onBook, child: Text(english ? 'Book online' : 'رزرو آنلاین')),
+                    SizedBox(width: 122, child: ElevatedButton(onPressed: onBook, child: Text(english ? 'Book online' : 'رزرو آنلاین'))),
                     const SizedBox(width: 10),
-                    OutlinedButton(onPressed: () {}, style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white)), child: Text(english ? 'Services' : 'خدمات')),
+                    SizedBox(width: 100, child: OutlinedButton(onPressed: () {}, style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white)), child: Text(english ? 'Services' : 'خدمات'))),
                   ]),
                 ]),
               ),
