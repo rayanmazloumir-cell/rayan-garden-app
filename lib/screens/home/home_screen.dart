@@ -34,7 +34,7 @@ class _HomeScreenState extends State<HomeScreen> {
         padding: const EdgeInsets.only(bottom: 36),
         children: [
           _SiteHeader(english: en),
-          _Hero(english: en, onBook: widget.onBook),
+          _Hero(english: en, onBook: widget.onBook, onServices: widget.onServices),
           _Facts(english: en),
           _VipBanner(english: en, onTap: widget.onVip),
           _SectionIntro(
@@ -81,9 +81,10 @@ class _SiteHeader extends StatelessWidget {
 }
 
 class _Hero extends StatelessWidget {
-  const _Hero({required this.english, required this.onBook});
+  const _Hero({required this.english, required this.onBook, required this.onServices});
   final bool english;
   final VoidCallback onBook;
+  final VoidCallback onServices;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -106,7 +107,7 @@ class _Hero extends StatelessWidget {
                   Row(children: [
                     SizedBox(width: 122, child: ElevatedButton(onPressed: onBook, child: Text(english ? 'Book online' : 'رزرو آنلاین'))),
                     const SizedBox(width: 10),
-                    SizedBox(width: 100, child: OutlinedButton(onPressed: widget.onServices, style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white)), child: Text(english ? 'Services' : 'خدمات'))),
+                    SizedBox(width: 100, child: OutlinedButton(onPressed: onServices, style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white)), child: Text(english ? 'Services' : 'خدمات'))),
                   ]),
                 ]),
               ),
