@@ -8,7 +8,8 @@ import 'screens/track/track_screen.dart';
 import 'screens/settings/settings_screen.dart';
 
 class RayanGardenApp extends StatefulWidget {
-  const RayanGardenApp({super.key});
+  const RayanGardenApp({super.key, this.api});
+  final RgApiClient? api;
   @override
   State<RayanGardenApp> createState() => _RayanGardenAppState();
 }
@@ -16,7 +17,7 @@ class RayanGardenApp extends StatefulWidget {
 class _RayanGardenAppState extends State<RayanGardenApp> {
   int index = 0;
   bool english = false;
-  final api = RgApiClient();
+  late final RgApiClient api = widget.api ?? RgApiClient();
 
   @override
   Widget build(BuildContext context) {

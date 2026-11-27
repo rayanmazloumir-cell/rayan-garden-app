@@ -1,9 +1,37 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rayan_garden/app.dart';
+import 'package:rayan_garden/core/network/api_client.dart';
+import 'package:rayan_garden/models/service.dart';
+
+class _FakeApi extends RgApiClient {
+  @override
+  Future<List<RgService>> services() async => const [
+        RgService(id: 'family', fa: 'خانوادگی', en: 'Family', duration: 60),
+      ];
+
+  @override
+  Future<List<RgSlot>> availability({required String date, required String service}) async => const [];
+
+  @override
+  Future<Map<String, dynamic>> book({
+    required String service,
+    required String date,
+    required String time,
+    required String name,
+    required String phone,
+    String notes = '',
+    required String lang,
+    required int elapsed,
+  }) async => {'ok': true};
+
+  @override
+  Future<Map<String, dynamic>> track({required String ref, required String phone}) async => {'ok': true};
+}
 
 void main() {
   testWidgets('Rayan Garden shows the redesigned home shell', (tester) async {
-    await tester.pumpWidget(const RayanGardenApp());
+    await tester.pumpWidget(RayanGardenApp(api: _FakeApi()));
+    await tester.pumpAndSettle();
     expect(find.text('رایان گاردن'), findsOneWidget);
     expect(find.text('رزرو آنلاین'), findsWidgets);
     expect(find.text('پیگیری'), findsOneWidget);
