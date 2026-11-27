@@ -1,63 +1,56 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
-
 import 'core/theme/app_theme.dart';
-import 'data/api/api_client.dart';
-import 'data/repositories/booking_repository.dart';
+import 'core/network/api_client.dart';
 import 'screens/home/home_screen.dart';
-import 'state/app_scope.dart';
-import 'state/app_state.dart';
+import 'screens/services/services_screen.dart';
+import 'screens/booking/booking_screen.dart';
+import 'screens/track/track_screen.dart';
+import 'screens/settings/settings_screen.dart';
 
 class RayanGardenApp extends StatefulWidget {
-  /// [state] can be injected (tests); otherwise a real API-backed state is made.
-  const RayanGardenApp({super.key, this.state});
-
-  final AppState? state;
-
+  const RayanGardenApp({super.key});
   @override
   State<RayanGardenApp> createState() => _RayanGardenAppState();
 }
 
 class _RayanGardenAppState extends State<RayanGardenApp> {
-  late final AppState _state;
-  late final bool _ownsState;
+  int index = 0;
+  bool english = false;
+  final api = RgApiClient();
 
   @override
-  void initState() {
-    super.initState();
-    _ownsState = widget.state == null;
-    _state = widget.state ??
-        AppState(repository: ApiBookingRepository(ApiClient()));
-  }
-
-  @override
-  void dispose() {
-    if (_ownsState) _state.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => AppScope(
-        state: _state,
-        child: Builder(builder: (context) {
-          final state = AppScope.of(context);
-          return MaterialApp(
-            title: 'Rayan Garden',
-            debugShowCheckedModeBanner: false,
-            theme: AppTheme.light,
-            locale: Locale(state.lang),
-            supportedLocales: const [Locale('fa'), Locale('en')],
-            localizationsDelegates: const [
-              GlobalMaterialLocalizations.delegate,
-              GlobalWidgetsLocalizations.delegate,
-              GlobalCupertinoLocalizations.delegate,
+  Widget build(BuildContext context) {
+    final pages = [
+      HomeScreen(api: api, english: english, onBook: () => setState(() => index = 2)),
+      ServicesScreen(api: api, english: english, onBook: () => setState(() => index = 2)),
+      BookingScreen(api: api, english: english),
+      TrackScreen(api: api, english: english),
+      SettingsScreen(english: english, onLanguageChanged: (value) => setState(() => english = value)),
+    ];
+    return MaterialApp(
+      title: 'Rayan Garden',
+      debugShowCheckedModeBanner: false,
+      theme: AppTheme.light,
+      locale: Locale(english ? 'en' : 'fa'),
+      home: Directionality(
+        textDirection: english ? TextDirection.ltr : TextDirection.rtl,
+        child: Scaffold(
+          body: SafeArea(child: IndexedStack(index: index, children: pages)),
+          bottomNavigationBar: NavigationBar(
+            selectedIndex: index,
+            backgroundColor: Colors.white.withAlpha(245),
+            indicatorColor: const Color(0x22A38746),
+            onDestinationSelected: (value) => setState(() => index = value),
+            destinations: [
+              NavigationDestination(icon: const Icon(Icons.home_outlined), selectedIcon: const Icon(Icons.home), label: english ? 'Home' : 'خانه'),
+              NavigationDestination(icon: const Icon(Icons.auto_awesome_mosaic_outlined), selectedIcon: const Icon(Icons.auto_awesome_mosaic), label: english ? 'Services' : 'خدمات'),
+              NavigationDestination(icon: const Icon(Icons.calendar_month_outlined), selectedIcon: const Icon(Icons.calendar_month), label: english ? 'Booking' : 'رزرو'),
+              NavigationDestination(icon: const Icon(Icons.receipt_long_outlined), selectedIcon: const Icon(Icons.receipt_long), label: english ? 'Tracking' : 'پیگیری'),
+              NavigationDestination(icon: const Icon(Icons.info_outline), selectedIcon: const Icon(Icons.info), label: english ? 'More' : 'بیشتر'),
             ],
-            builder: (context, child) => Directionality(
-              textDirection: state.isFa ? TextDirection.rtl : TextDirection.ltr,
-              child: child ?? const SizedBox.shrink(),
-            ),
-            home: const HomeScreen(),
-          );
-        }),
-      );
+          ),
+        ),
+      ),
+    );
+  }
 }

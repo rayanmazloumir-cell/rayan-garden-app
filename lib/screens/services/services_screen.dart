@@ -1,133 +1,26 @@
 import 'package:flutter/material.dart';
-
-import '../../core/config/app_config.dart';
+import '../../core/network/api_client.dart';
 import '../../core/theme/app_colors.dart';
-import '../../data/models/service_item.dart';
-import '../../data/models/service_catalog.dart';
-import '../../state/app_scope.dart';
-import '../../widgets/common.dart';
-import '../service_detail/service_detail_screen.dart';
+import '../../models/service.dart';
 
-class ServicesScreen extends StatefulWidget {
-  const ServicesScreen({super.key});
+class ServicesScreen extends StatelessWidget {
+  const ServicesScreen({super.key, required this.api, required this.english, required this.onBook});
+  final RgApiClient api; final bool english; final VoidCallback onBook;
   @override
-  State<ServicesScreen> createState() => _ServicesScreenState();
-}
-
-class _ServicesScreenState extends State<ServicesScreen> {
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) AppScope.read(context).loadServices();
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final state = AppScope.of(context);
-    final services = state.services;
-    Widget body;
-    if (services.isFailure) {
-      body = ErrorView(error: services.error!, onRetry: () => state.loadServices(force: true));
-    } else if (services.isSuccess) {
-      final list = services.data!;
-      body = list.isEmpty
-          ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(state.tr('services_empty'), textAlign: TextAlign.center)))
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 30),
-              children: [
-                _ServiceIntro(state: state),
-                const SizedBox(height: 18),
-                ...list.asMap().entries.map((entry) => Padding(
-                      padding: const EdgeInsets.only(bottom: 13),
-                      child: _ServiceCard(service: entry.value, index: entry.key),
-                    )),
-                const SizedBox(height: 6),
-                AppCard(
-                  child: Row(
-                    children: [
-                      const Icon(Icons.lock_outline_rounded, color: AppColors.gold),
-                      const SizedBox(width: 10),
-                      Expanded(child: Text(state.tr('services_backend_note'), style: const TextStyle(color: AppColors.ink, height: 1.55, fontSize: 12))),
-                    ],
-                  ),
-                ),
-              ],
-            );
-    } else {
-      body = const LoadingView();
-    }
-    return StepScaffold(title: state.tr('services_title'), step: 1, child: body);
-  }
-}
-
-class _ServiceIntro extends StatelessWidget {
-  const _ServiceIntro({required this.state});
-  final dynamic state;
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(19),
-        decoration: BoxDecoration(color: AppColors.darkGreen, borderRadius: BorderRadius.circular(25), gradient: const LinearGradient(colors: [AppColors.darkGreen, AppColors.forest])),
-        child: Row(
-          children: [
-            Container(width: 46, height: 46, decoration: BoxDecoration(color: AppColors.gold.withAlpha(35), borderRadius: BorderRadius.circular(15)), child: const Icon(Icons.auto_awesome_rounded, color: AppColors.goldLight)),
-            const SizedBox(width: 13),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(state.tr('services_subtitle'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15)), const SizedBox(height: 4), Text(state.tr('services_hours', {'from': AppConfig.openingTime, 'to': AppConfig.closingTime}), style: const TextStyle(color: AppColors.goldLight, fontSize: 12))])),
-          ],
-        ),
+  Widget build(BuildContext context) => FutureBuilder<List<RgService>>(
+        future: api.services(),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator(color: AppColors.gold));
+          if (snapshot.hasError) return _ErrorState(english: english, onRetry: () => (context as Element).markNeedsBuild());
+          final services = snapshot.data ?? const <RgService>[];
+          return ListView(padding: const EdgeInsets.fromLTRB(18, 20, 18, 24), children: [
+            Text(english ? 'Our services' : 'خدمات رایان گاردن', style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: AppColors.forest)),
+            const SizedBox(height: 8), Text(english ? 'Choose a corner of the garden for your story.' : 'برای هر مناسبت، یک گوشه از باغ.', style: const TextStyle(color: AppColors.muted, fontSize: 16)),
+            const SizedBox(height: 20),
+            ...services.map((service) => Card(margin: const EdgeInsets.only(bottom: 12), child: ListTile(contentPadding: const EdgeInsets.all(10), leading: _Thumb(id: service.id), title: Text(service.title(english), style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.forest)), subtitle: Text('${service.duration} ${english ? 'minutes' : 'دقیقه'}${service.hint(english).isNotEmpty ? '\n${service.hint(english)}' : ''}'), trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: AppColors.gold), onTap: onBook))),
+          ]);
+        },
       );
 }
-
-class _ServiceCard extends StatelessWidget {
-  const _ServiceCard({required this.service, required this.index});
-  final ServiceItem service;
-  final int index;
-
-  @override
-  Widget build(BuildContext context) {
-    final state = AppScope.of(context);
-    final icons = [Icons.favorite_border_rounded, Icons.auto_awesome_rounded, Icons.child_care_rounded, Icons.groups_rounded, Icons.local_cafe_rounded];
-    final minutes = state.durationOf(service);
-    final hasPayment = _isAmount(service.price) || _isAmount(service.deposit);
-    return AppCard(
-      onTap: () {
-        state.selectService(service);
-        Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ServiceDetailScreen()));
-      },
-      padding: EdgeInsets.zero,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(24),
-        child: Row(
-          children: [
-            Container(
-              width: 76,
-              height: 126,
-              color: index.isEven ? AppColors.darkGreen : AppColors.forest,
-              child: ServiceCatalog.imageFor(service) == null
-                  ? Icon(icons[index % icons.length], color: AppColors.goldLight, size: 29)
-                  : Image.asset(ServiceCatalog.imageFor(service)!, fit: BoxFit.cover),
-            ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 12, 16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(children: [Expanded(child: Text(service.displayName(state.isFa), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppColors.darkGreen, fontSize: 16, fontWeight: FontWeight.w900))), Icon(forwardIcon(context), color: AppColors.gold)]),
-                    const SizedBox(height: 8),
-                    if (minutes != null) Row(children: [const Icon(Icons.schedule_rounded, size: 16, color: AppColors.gold), const SizedBox(width: 5), Text(state.digits(state.tr('duration_min', {'n': '$minutes'})), style: const TextStyle(color: AppColors.muted, fontSize: 12, fontWeight: FontWeight.w700))]),
-                    const SizedBox(height: 7),
-                    Text(state.tr(hasPayment ? 'service_payment_available' : 'service_payment_pending'), style: TextStyle(color: hasPayment ? AppColors.success : AppColors.muted, fontSize: 11, fontWeight: FontWeight.w700)),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-bool _isAmount(String? value) => value != null && value.replaceAll(',', '').trim() != '0' && value.trim().isNotEmpty;
+class _Thumb extends StatelessWidget { const _Thumb({required this.id}); final String id; @override Widget build(BuildContext context) { final file = switch (id) { 'wedding' => 'service_wedding.jpg', 'formality' => 'service_formality.jpg', 'kids' => 'service_children.jpg', 'family' => 'service_family.jpg', _ => 'service_cafe.jpg' }; return ClipRRect(borderRadius: BorderRadius.circular(4), child: Image.asset('assets/images/$file', width: 76, height: 76, fit: BoxFit.cover)); } }
+class _ErrorState extends StatelessWidget { const _ErrorState({required this.english, required this.onRetry}); final bool english; final VoidCallback onRetry; @override Widget build(BuildContext context) => Center(child: Padding(padding: const EdgeInsets.all(28), child: Column(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.cloud_off, size: 48, color: AppColors.gold), const SizedBox(height: 12), Text(english ? 'Could not load services.' : 'دریافت خدمات انجام نشد.'), const SizedBox(height: 12), OutlinedButton(onPressed: onRetry, child: Text(english ? 'Try again' : 'تلاش دوباره'))]))); }
