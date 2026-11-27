@@ -18,6 +18,7 @@ class RayanGardenApp extends StatefulWidget {
 class _RayanGardenAppState extends State<RayanGardenApp> {
   int index = 0;
   bool english = false;
+  final navigatorKey = GlobalKey<NavigatorState>();
   late final RgApiClient api = widget.api ?? RgApiClient();
 
   @override
@@ -28,7 +29,7 @@ class _RayanGardenAppState extends State<RayanGardenApp> {
         english: english,
         onBook: () => setState(() => index = 2),
         onServices: () => setState(() => index = 1),
-        onVip: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => VipScreen(english: english, onBook: () { Navigator.of(context).pop(); setState(() => index = 2); }))),
+        onVip: () => navigatorKey.currentState!.push(MaterialPageRoute<void>(builder: (_) => VipScreen(english: english, onBook: () { navigatorKey.currentState!.pop(); setState(() => index = 2); }))),
       ),
       ServicesScreen(api: api, english: english, onBook: () => setState(() => index = 2)),
       BookingScreen(api: api, english: english),
@@ -37,6 +38,7 @@ class _RayanGardenAppState extends State<RayanGardenApp> {
     ];
     return MaterialApp(
       title: 'Rayan Garden',
+      navigatorKey: navigatorKey,
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       locale: Locale(english ? 'en' : 'fa'),
