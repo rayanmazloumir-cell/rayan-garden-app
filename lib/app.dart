@@ -6,6 +6,7 @@ import 'screens/services/services_screen.dart';
 import 'screens/booking/booking_screen.dart';
 import 'screens/track/track_screen.dart';
 import 'screens/settings/settings_screen.dart';
+import 'screens/vip/vip_screen.dart';
 
 class RayanGardenApp extends StatefulWidget {
   const RayanGardenApp({super.key, this.api});
@@ -22,7 +23,13 @@ class _RayanGardenAppState extends State<RayanGardenApp> {
   @override
   Widget build(BuildContext context) {
     final pages = [
-      HomeScreen(api: api, english: english, onBook: () => setState(() => index = 2)),
+      HomeScreen(
+        api: api,
+        english: english,
+        onBook: () => setState(() => index = 2),
+        onServices: () => setState(() => index = 1),
+        onVip: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => VipScreen(english: english, onBook: () { Navigator.of(context).pop(); setState(() => index = 2); }))),
+      ),
       ServicesScreen(api: api, english: english, onBook: () => setState(() => index = 2)),
       BookingScreen(api: api, english: english),
       TrackScreen(api: api, english: english),

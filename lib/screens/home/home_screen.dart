@@ -4,10 +4,12 @@ import '../../core/theme/app_colors.dart';
 import '../../models/service.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, required this.api, required this.english, required this.onBook});
+  const HomeScreen({super.key, required this.api, required this.english, required this.onBook, required this.onServices, required this.onVip});
   final RgApiClient api;
   final bool english;
   final VoidCallback onBook;
+  final VoidCallback onServices;
+  final VoidCallback onVip;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -34,6 +36,7 @@ class _HomeScreenState extends State<HomeScreen> {
           _SiteHeader(english: en),
           _Hero(english: en, onBook: widget.onBook),
           _Facts(english: en),
+          _VipBanner(english: en, onTap: widget.onVip),
           _SectionIntro(
             eyebrow: en ? 'ABOUT THE GARDEN' : 'درباره باغ',
             title: en ? 'Nature, stone and shade' : 'طبیعت، سنگ و سایه؛',
@@ -103,7 +106,7 @@ class _Hero extends StatelessWidget {
                   Row(children: [
                     SizedBox(width: 122, child: ElevatedButton(onPressed: onBook, child: Text(english ? 'Book online' : 'رزرو آنلاین'))),
                     const SizedBox(width: 10),
-                    SizedBox(width: 100, child: OutlinedButton(onPressed: () {}, style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white)), child: Text(english ? 'Services' : 'خدمات'))),
+                    SizedBox(width: 100, child: OutlinedButton(onPressed: widget.onServices, style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white)), child: Text(english ? 'Services' : 'خدمات'))),
                   ]),
                 ]),
               ),
@@ -132,6 +135,34 @@ class _Fact extends StatelessWidget {
   final String title, body;
   @override
   Widget build(BuildContext context) => Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: Column(children: [Text(title, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.forest, fontWeight: FontWeight.w800)), const SizedBox(height: 3), Text(body, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.muted, fontSize: 11, height: 1.4))])));
+}
+
+class _VipBanner extends StatelessWidget {
+  const _VipBanner({required this.english, required this.onTap});
+  final bool english;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
+        child: Material(
+          color: AppColors.cream,
+          borderRadius: BorderRadius.circular(8),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(children: [
+                Container(width: 44, height: 44, decoration: BoxDecoration(color: AppColors.forest, borderRadius: BorderRadius.circular(12)), child: const Icon(Icons.workspace_premium_outlined, color: AppColors.champagne)),
+                const SizedBox(width: 12),
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(english ? 'Rayan Garden VIP' : 'باشگاه VIP رایان گاردن', style: const TextStyle(color: AppColors.forest, fontSize: 17, fontWeight: FontWeight.w800)), const SizedBox(height: 4), Text(english ? 'A more personal garden experience' : 'تجربه‌ای اختصاصی‌تر در باغ', style: const TextStyle(color: AppColors.muted, height: 1.4))])),
+                const Icon(Icons.arrow_forward_ios, size: 16, color: AppColors.gold),
+              ]),
+            ),
+          ),
+        ),
+      );
 }
 
 class _SectionIntro extends StatelessWidget {

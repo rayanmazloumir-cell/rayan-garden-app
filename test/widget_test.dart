@@ -35,5 +35,15 @@ void main() {
     expect(find.text('رایان گاردن'), findsOneWidget);
     expect(find.text('رزرو آنلاین'), findsWidgets);
     expect(find.text('پیگیری'), findsOneWidget);
+
+    await tester.tap(find.text('باشگاه VIP رایان گاردن'));
+    await tester.pumpAndSettle();
+    expect(find.text('تجربه‌ای خاص‌تر در رایان گاردن'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('خدمات').first);
+    await tester.pumpAndSettle();
+    expect(find.text('خدمات رایان گاردن'), findsOneWidget);
   });
 }
