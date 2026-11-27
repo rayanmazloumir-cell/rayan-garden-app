@@ -8,14 +8,19 @@ class HomeScreen extends StatefulWidget {
   final RgApiClient api;
   final bool english;
   final VoidCallback onBook;
+
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
 class _HomeScreenState extends State<HomeScreen> {
   late Future<List<RgService>> future;
+
   @override
-  void initState() { super.initState(); future = widget.api.services(); }
+  void initState() {
+    super.initState();
+    future = widget.api.services();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -23,100 +28,185 @@ class _HomeScreenState extends State<HomeScreen> {
     return RefreshIndicator(
       color: AppColors.gold,
       onRefresh: () async => setState(() => future = widget.api.services()),
-      child: ListView(padding: const EdgeInsets.fromLTRB(18, 12, 18, 28), children: [
-        _Header(english: en),
-        const SizedBox(height: 18),
-        _Hero(english: en, onBook: widget.onBook),
-        const SizedBox(height: 18),
-        Row(children: [
-          Expanded(child: _QuickAction(icon: Icons.calendar_month, label: en ? 'Online booking' : 'رزرو آنلاین', filled: true, onTap: widget.onBook)),
-          const SizedBox(width: 12),
-          Expanded(child: _QuickAction(icon: Icons.phone_in_talk_outlined, label: en ? 'Call us' : 'تماس تلفنی', onTap: () {})),
-        ]),
-        const SizedBox(height: 26),
-        _EditorialCard(title: en ? 'Moments worth keeping' : 'تجربه‌ای برای ثبت خاطره‌ها', body: en ? 'A garden and cafe for photography, celebrations and the quiet moments that become yours.' : 'باغ عکاسی و کافه رایان گاردن؛ فضایی سرسبز برای عکاسی عروس و داماد، خانواده، کودک و لحظه‌های خاص شما.', icon: Icons.auto_awesome),
-        const SizedBox(height: 28),
-        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          Text(en ? 'Choose your experience' : 'انتخاب تجربه شما', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: AppColors.forest)),
-          TextButton(onPressed: widget.onBook, child: Text(en ? 'Book now' : 'رزرو آسان')),
-        ]),
-        const SizedBox(height: 8),
-        SizedBox(height: 178, child: FutureBuilder<List<RgService>>(
-          future: future,
-          builder: (context, snapshot) {
-            final services = snapshot.data ?? const <RgService>[];
-            if (services.isEmpty) return _fallbackServices(en);
-            return ListView.separated(scrollDirection: Axis.horizontal, itemCount: services.length, separatorBuilder: (_, __) => const SizedBox(width: 12), itemBuilder: (_, i) => _ServiceTile(service: services[i], english: en, onTap: widget.onBook));
-          },
-        )),
-        const SizedBox(height: 26),
-        _EditorialCard(title: en ? 'A garden between the trees' : 'باغی میان جنگل، برای عکس‌هایی که می‌مانند', body: en ? 'Amol · Haraz Road, km 12 · Razkeh' : 'آمل · کیلومتر ۱۲ جاده هراز · رزکه', icon: Icons.place_outlined),
-      ]),
+      child: ListView(
+        padding: const EdgeInsets.only(bottom: 36),
+        children: [
+          _SiteHeader(english: en),
+          _Hero(english: en, onBook: widget.onBook),
+          _Facts(english: en),
+          _SectionIntro(
+            eyebrow: en ? 'ABOUT THE GARDEN' : 'درباره باغ',
+            title: en ? 'Nature, stone and shade' : 'طبیعت، سنگ و سایه؛',
+            body: en
+                ? 'A garden in the forests of Haraz Road, with stone stairs, classic lanterns, fan palms and terraces. Every corner has its own light and mood.'
+                : 'باغی در دل جنگل‌های جاده هراز؛ با پله‌های سنگی، فانوس‌های کلاسیک، نخل‌های بادبزنی و تراس‌هایی که هر گوشه‌شان نور و حال‌وهوای خودش را دارد.',
+          ),
+          _TwinPhotos(),
+          _ServicesSection(future: future, english: en, onBook: widget.onBook),
+          _GallerySection(english: en),
+          _CafeSection(english: en, onBook: widget.onBook),
+          _BookingSteps(english: en, onBook: widget.onBook),
+          _LocationSection(english: en),
+        ],
+      ),
     );
   }
-
-  Widget _fallbackServices(bool en) => ListView(scrollDirection: Axis.horizontal, children: [
-    _ServiceTile(service: const RgService(id: 'wedding', fa: 'عروس و داماد', en: 'Wedding'), english: en, asset: 'service_wedding.jpg', onTap: widget.onBook),
-    const SizedBox(width: 12),
-    _ServiceTile(service: const RgService(id: 'formality', fa: 'عکاسی رسمی', en: 'Formality'), english: en, asset: 'service_formality.jpg', onTap: widget.onBook),
-    const SizedBox(width: 12),
-    _ServiceTile(service: const RgService(id: 'family', fa: 'خانوادگی', en: 'Family'), english: en, asset: 'service_family.jpg', onTap: widget.onBook),
-  ]);
 }
 
-class _Header extends StatelessWidget {
-  const _Header({required this.english});
+class _SiteHeader extends StatelessWidget {
+  const _SiteHeader({required this.english});
   final bool english;
+
   @override
-  Widget build(BuildContext context) => Row(children: [
-    ClipOval(child: Image.asset('assets/images/rayan_garden_logo.jpg', width: 50, height: 50, fit: BoxFit.cover)),
-    const SizedBox(width: 12),
-    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(english ? 'Rayan Garden' : 'رایان گاردن', style: const TextStyle(color: AppColors.forest, fontSize: 21, fontWeight: FontWeight.w800)),
-      const Text('RAYAN GARDEN', style: TextStyle(color: AppColors.gold, fontSize: 10, letterSpacing: 2.1, fontWeight: FontWeight.w700)),
-    ])),
-    Text(english ? 'EN' : 'FA', style: const TextStyle(color: AppColors.gold, fontWeight: FontWeight.w700)),
-  ]);
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
+        child: Row(children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: Image.asset('assets/images/emblem.jpg', width: 52, height: 42, fit: BoxFit.cover),
+          ),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(english ? 'Rayan Garden' : 'رایان گاردن', style: const TextStyle(color: AppColors.forest, fontSize: 19, fontWeight: FontWeight.w800)),
+              const Text('RAYAN GARDEN', style: TextStyle(color: AppColors.gold, fontSize: 9, letterSpacing: 2.1, fontWeight: FontWeight.w700)),
+            ]),
+          ),
+          Text(english ? 'EN' : 'FA', style: const TextStyle(color: AppColors.gold, fontWeight: FontWeight.w800)),
+        ]),
+      );
 }
 
 class _Hero extends StatelessWidget {
   const _Hero({required this.english, required this.onBook});
-  final bool english; final VoidCallback onBook;
+  final bool english;
+  final VoidCallback onBook;
+
   @override
-  Widget build(BuildContext context) => ClipRRect(borderRadius: BorderRadius.circular(4), child: Stack(children: [
-    AspectRatio(aspectRatio: 4 / 5, child: Image.asset('assets/images/rayan_garden_home.png', fit: BoxFit.cover)),
-    Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.transparent, AppColors.forest.withAlpha(235)])))),
-    Positioned(bottom: 22, right: 20, left: 20, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(english ? 'AMOL · MAZANDARAN' : 'آمل · مازندران', style: const TextStyle(color: AppColors.champagne, fontSize: 13, fontWeight: FontWeight.w700)),
-      const SizedBox(height: 7),
-      Text(english ? 'A garden among the trees\nfor moments that stay.' : 'باغی میان جنگل،\nبرای عکس‌هایی که می‌مانند', style: const TextStyle(color: Colors.white, fontSize: 27, height: 1.25, fontWeight: FontWeight.w800)),
-      const SizedBox(height: 16),
-      SizedBox(width: 150, child: ElevatedButton(onPressed: onBook, style: ElevatedButton.styleFrom(backgroundColor: AppColors.gold), child: Text(english ? 'Book online' : 'رزرو آنلاین'))),
-    ])),
-  ]));
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(8),
+          child: Stack(children: [
+            AspectRatio(aspectRatio: 1.15, child: Image.asset('assets/images/hero.jpg', fit: BoxFit.cover)),
+            Positioned.fill(child: ColoredBox(color: AppColors.forest.withAlpha(138))),
+            Positioned.fill(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(22, 22, 22, 22),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.end, children: [
+                  Text(english ? 'AMOL · MAZANDARAN' : 'آمل · مازندران', style: const TextStyle(color: AppColors.champagne, fontSize: 12, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 8),
+                  Text(english ? 'A garden among the trees,\nfor moments that stay.' : 'باغی میان جنگل،\nبرای عکس‌هایی که می‌مانند', style: const TextStyle(color: Colors.white, fontSize: 27, height: 1.25, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 10),
+                  Text(english ? 'Photography garden and cafe on Haraz Road.' : 'باغ عکاسی و کافه در جاده هراز، آمل.', style: const TextStyle(color: Colors.white, height: 1.6)),
+                  const SizedBox(height: 16),
+                  Row(children: [
+                    ElevatedButton(onPressed: onBook, child: Text(english ? 'Book online' : 'رزرو آنلاین')),
+                    const SizedBox(width: 10),
+                    OutlinedButton(onPressed: () {}, style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white)), child: Text(english ? 'Services' : 'خدمات')),
+                  ]),
+                ]),
+              ),
+            ),
+          ]),
+        ),
+      );
 }
 
-class _QuickAction extends StatelessWidget {
-  const _QuickAction({required this.icon, required this.label, this.filled = false, required this.onTap});
-  final IconData icon; final String label; final bool filled; final VoidCallback onTap;
+class _Facts extends StatelessWidget {
+  const _Facts({required this.english});
+  final bool english;
   @override
-  Widget build(BuildContext context) => filled ? ElevatedButton.icon(onPressed: onTap, icon: Icon(icon), label: Text(label)) : OutlinedButton.icon(onPressed: onTap, icon: Icon(icon), label: Text(label));
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(18, 18, 18, 4),
+        child: Row(children: [
+          _Fact(title: english ? '6 to 20' : '۶ تا ۲۰', body: english ? 'Every day' : 'هر روز، جمعه‌ها هم'),
+          _Fact(title: english ? 'Haraz Road' : 'جاده هراز', body: english ? 'Km 12 · Razkeh' : 'کیلومتر ۱۲ · رزکه'),
+          _Fact(title: english ? 'Garden cafe' : 'کافه‌باغ', body: english ? 'Coffee and rest' : 'استراحت و قهوه'),
+        ]),
+      );
 }
 
-class _EditorialCard extends StatelessWidget {
-  const _EditorialCard({required this.title, required this.body, required this.icon});
-  final String title, body; final IconData icon;
+class _Fact extends StatelessWidget {
+  const _Fact({required this.title, required this.body});
+  final String title, body;
   @override
-  Widget build(BuildContext context) => Container(padding: const EdgeInsets.all(20), decoration: BoxDecoration(color: AppColors.ivory, border: Border.all(color: AppColors.champagne), borderRadius: BorderRadius.circular(4)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-    Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: AppColors.forest)), Icon(icon, color: AppColors.gold)],),
-    const SizedBox(height: 10), Text(body, style: const TextStyle(fontSize: 15, height: 1.85, color: AppColors.ink)),
-  ]));
+  Widget build(BuildContext context) => Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: Column(children: [Text(title, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.forest, fontWeight: FontWeight.w800)), const SizedBox(height: 3), Text(body, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.muted, fontSize: 11, height: 1.4))])));
 }
 
-class _ServiceTile extends StatelessWidget {
-  const _ServiceTile({required this.service, required this.english, required this.onTap, this.asset});
-  final RgService service; final bool english; final VoidCallback onTap; final String? asset;
-  String get image => asset ?? switch (service.id) { 'wedding' => 'service_wedding.jpg', 'formality' => 'service_formality.jpg', 'kids' => 'service_children.jpg', 'family' => 'service_family.jpg', _ => 'service_cafe.jpg' };
+class _SectionIntro extends StatelessWidget {
+  const _SectionIntro({required this.eyebrow, required this.title, required this.body});
+  final String eyebrow, title, body;
   @override
-  Widget build(BuildContext context) => GestureDetector(onTap: onTap, child: SizedBox(width: 164, child: ClipRRect(borderRadius: BorderRadius.circular(4), child: Stack(fit: StackFit.expand, children: [Image.asset('assets/images/$image', fit: BoxFit.cover), ColoredBox(color: AppColors.forest.withAlpha(190)), Padding(padding: const EdgeInsets.all(16), child: Column(mainAxisAlignment: MainAxisAlignment.end, crossAxisAlignment: CrossAxisAlignment.start, children: [Text(service.title(english), style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800)), if (service.duration > 0) Text('${service.duration} ${english ? 'min' : 'دقیقه'}', style: const TextStyle(color: AppColors.champagne, fontWeight: FontWeight.w700))]))]))));
+  Widget build(BuildContext context) => Padding(padding: const EdgeInsets.fromLTRB(20, 30, 20, 18), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(eyebrow, style: const TextStyle(color: AppColors.gold, fontSize: 11, letterSpacing: 1.4, fontWeight: FontWeight.w800)), const SizedBox(height: 8), Text(title, style: const TextStyle(color: AppColors.forest, fontSize: 25, fontWeight: FontWeight.w800)), const SizedBox(height: 9), Text(body, style: const TextStyle(color: AppColors.ink, height: 1.8, fontSize: 15))]));
+}
+
+class _TwinPhotos extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => SizedBox(height: 150, child: Row(children: [Expanded(child: Image.asset('assets/images/palms-left.jpg', fit: BoxFit.cover)), const SizedBox(width: 4), Expanded(child: Image.asset('assets/images/lamps.jpg', fit: BoxFit.cover))]));
+}
+
+class _ServicesSection extends StatelessWidget {
+  const _ServicesSection({required this.future, required this.english, required this.onBook});
+  final Future<List<RgService>> future;
+  final bool english;
+  final VoidCallback onBook;
+  @override
+  Widget build(BuildContext context) => Padding(padding: const EdgeInsets.only(top: 30), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Padding(padding: const EdgeInsets.symmetric(horizontal: 20), child: Text(english ? 'A corner for every occasion' : 'برای هر مناسبت، یک گوشه از باغ', style: const TextStyle(color: AppColors.forest, fontSize: 24, fontWeight: FontWeight.w800))), const SizedBox(height: 14), SizedBox(height: 225, child: FutureBuilder<List<RgService>>(future: future, builder: (context, snapshot) { final services = snapshot.data ?? const <RgService>[]; final items = services.isEmpty ? _fallback : services; return ListView.separated(padding: const EdgeInsets.symmetric(horizontal: 18), scrollDirection: Axis.horizontal, itemCount: items.length, separatorBuilder: (_, __) => const SizedBox(width: 12), itemBuilder: (_, i) => _ServiceCard(service: items[i], english: english, onBook: onBook)); }))]));
+
+  static const _fallback = [
+    RgService(id: 'wedding', fa: 'عکاسی عروس و داماد', en: 'Wedding photography', duration: 120),
+    RgService(id: 'formality', fa: 'عکاسی فرمالیته', en: 'Formality photography', duration: 180),
+    RgService(id: 'kids', fa: 'عکاسی کودک', en: 'Kids photography', duration: 60),
+    RgService(id: 'family', fa: 'عکاسی خانوادگی', en: 'Family photography', duration: 60),
+    RgService(id: 'portrait', fa: 'عکاسی پرتره', en: 'Portrait photography', duration: 60),
+    RgService(id: 'cafe', fa: 'کافه‌باغ', en: 'Garden cafe', duration: 120),
+  ];
+}
+
+class _ServiceCard extends StatelessWidget {
+  const _ServiceCard({required this.service, required this.english, required this.onBook});
+  final RgService service;
+  final bool english;
+  final VoidCallback onBook;
+  String get image => switch (service.id) { 'wedding' => 'stairs-left.jpg', 'formality' => 'arch-corner.jpg', 'kids' => 'fan-palm.jpg', 'family' => 'palms-court.jpg', 'portrait' => 'palm-tall.jpg', 'cafe' => 'cafe-windows.jpg', _ => 'stairs-left.jpg' };
+  @override
+  Widget build(BuildContext context) => GestureDetector(onTap: onBook, child: SizedBox(width: 190, child: ClipRRect(borderRadius: BorderRadius.circular(7), child: Stack(fit: StackFit.expand, children: [Image.asset('assets/images/$image', fit: BoxFit.cover), ColoredBox(color: AppColors.forest.withAlpha(145)), Padding(padding: const EdgeInsets.all(15), child: Column(mainAxisAlignment: MainAxisAlignment.end, crossAxisAlignment: CrossAxisAlignment.start, children: [Text(service.title(english), style: const TextStyle(color: Colors.white, fontSize: 17, height: 1.25, fontWeight: FontWeight.w800)), const SizedBox(height: 5), Text('${service.duration ~/ 60} ${english ? 'hours' : 'ساعت'}', style: const TextStyle(color: AppColors.champagne, fontWeight: FontWeight.w700))]))]))));
+}
+
+class _GallerySection extends StatelessWidget {
+  const _GallerySection({required this.english});
+  final bool english;
+  @override
+  Widget build(BuildContext context) => Padding(padding: const EdgeInsets.only(top: 32), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Padding(padding: const EdgeInsets.symmetric(horizontal: 20), child: Text(english ? 'Corners of the garden' : 'گوشه‌هایی از باغ', style: const TextStyle(color: AppColors.forest, fontSize: 24, fontWeight: FontWeight.w800))), const SizedBox(height: 13), SizedBox(height: 125, child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 18), children: ['stairs-left.jpg', 'palms-court.jpg', 'balustrade.jpg', 'palm-tall.jpg', 'white-vault.jpg'].map((file) => Padding(padding: const EdgeInsets.only(right: 9), child: ClipRRect(borderRadius: BorderRadius.circular(6), child: Image.asset('assets/images/$file', width: 150, fit: BoxFit.cover)))).toList())]));
+}
+
+class _CafeSection extends StatelessWidget {
+  const _CafeSection({required this.english, required this.onBook});
+  final bool english;
+  final VoidCallback onBook;
+  @override
+  Widget build(BuildContext context) => Padding(padding: const EdgeInsets.fromLTRB(20, 32, 20, 0), child: Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(color: AppColors.forest, borderRadius: BorderRadius.circular(8)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [ClipRRect(borderRadius: BorderRadius.circular(5), child: Image.asset('assets/images/cafe-window-r.jpg', height: 160, width: double.infinity, fit: BoxFit.cover)), const SizedBox(height: 15), Text(english ? 'After the photos, a coffee' : 'بعد از عکس‌ها، یک قهوه', style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800)), const SizedBox(height: 8), Text(english ? 'A calm garden cafe for couples, families and companions.' : 'کافه‌باغی برای استراحت عروس و داماد، خانواده‌ها و همراهان؛ میان درخت‌ها و بی‌عجله.', style: const TextStyle(color: Colors.white, height: 1.7)), const SizedBox(height: 12), TextButton(onPressed: onBook, style: TextButton.styleFrom(foregroundColor: AppColors.champagne), child: Text(english ? 'Book your experience' : 'رزرو تجربه شما'))])));
+}
+
+class _BookingSteps extends StatelessWidget {
+  const _BookingSteps({required this.english, required this.onBook});
+  final bool english;
+  final VoidCallback onBook;
+  @override
+  Widget build(BuildContext context) => Padding(padding: const EdgeInsets.fromLTRB(20, 32, 20, 0), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(english ? 'Booking in three steps' : 'رزرو در سه قدم', style: const TextStyle(color: AppColors.forest, fontSize: 24, fontWeight: FontWeight.w800)), const SizedBox(height: 14), _Step(number: '۱', title: english ? 'Choose a service' : 'خدمت را انتخاب کنید', body: english ? 'Wedding, formality, kids, family, portrait or cafe.' : 'عروس و داماد، فرمالیته، کودک، خانوادگی، پرتره یا کافه‌باغ.'), _Step(number: '۲', title: english ? 'Choose a date and time' : 'روز و ساعت را بزنید', body: english ? 'See the real available slots from the garden.' : 'تقویم شمسی و ساعت‌های آزاد واقعی باغ را ببینید.'), _Step(number: '۳', title: english ? 'We coordinate with you' : 'ما با شما هماهنگ می‌کنیم', body: english ? 'Your request is held while we contact you.' : 'درخواست شما ثبت می‌شود و برای جزئیات با شما تماس می‌گیریم.'), const SizedBox(height: 10), SizedBox(width: double.infinity, child: ElevatedButton(onPressed: onBook, child: Text(english ? 'Book online' : 'رزرو آنلاین')))]));
+}
+
+class _Step extends StatelessWidget {
+  const _Step({required this.number, required this.title, required this.body});
+  final String number, title, body;
+  @override
+  Widget build(BuildContext context) => Padding(padding: const EdgeInsets.only(bottom: 12), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [CircleAvatar(radius: 17, backgroundColor: AppColors.forest, child: Text(number, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800))), const SizedBox(width: 12), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(title, style: const TextStyle(color: AppColors.forest, fontWeight: FontWeight.w800)), const SizedBox(height: 3), Text(body, style: const TextStyle(color: AppColors.muted, height: 1.5))]))]));
+}
+
+class _LocationSection extends StatelessWidget {
+  const _LocationSection({required this.english});
+  final bool english;
+  @override
+  Widget build(BuildContext context) => Padding(padding: const EdgeInsets.fromLTRB(20, 32, 20, 0), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(english ? 'Haraz Road, kilometer 12' : 'جاده هراز، کیلومتر ۱۲', style: const TextStyle(color: AppColors.forest, fontSize: 23, fontWeight: FontWeight.w800)), const SizedBox(height: 8), Text(english ? 'Amol, Mazandaran · Razkeh' : 'مازندران، آمل، رزکه', style: const TextStyle(color: AppColors.muted, fontSize: 15)), const SizedBox(height: 13), ClipRRect(borderRadius: BorderRadius.circular(7), child: Image.asset('assets/images/terrace-wide.jpg', height: 165, width: double.infinity, fit: BoxFit.cover))]));
 }
