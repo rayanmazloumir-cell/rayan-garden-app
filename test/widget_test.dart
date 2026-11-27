@@ -42,7 +42,7 @@ void main() {
     await tester.tap(find.text('باشگاه VIP رایان گاردن'));
     await tester.pumpAndSettle();
     expect(find.text('تجربه‌ای خاص‌تر در رایان گاردن'), findsOneWidget);
-    await tester.pageBack();
+    await tester.tap(find.byIcon(Icons.arrow_back));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('خدمات').first);
