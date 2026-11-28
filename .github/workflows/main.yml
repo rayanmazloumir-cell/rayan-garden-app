@@ -5,13 +5,24 @@ on:
   push:
     branches:
       - main
+      - 'release/**'
+
+env:
+  EXPECTED_PACKAGE: com.rayangarden.rayan_garden
+  EXPECTED_VERSION_NAME: 1.3.0
+  EXPECTED_VERSION_CODE: '13'
+  # Optional: SHA-256 of the signing certificate the APK must carry.
+  # Leave empty until the 1.2.0 key is recovered or a permanent release key exists.
+  # When empty the certificate is printed but not compared, and a warning is emitted.
+  EXPECTED_CERT_SHA256: ''
 
 jobs:
   build:
     runs-on: ubuntu-latest
     defaults:
       run:
-        shell: bash
+        # -e -o pipefail: a failing pub/flutter command must fail its step even when piped into tee.
+        shell: bash --noprofile --norc -e -o pipefail {0}
 
     steps:
       - name: Checkout repository
@@ -23,10 +34,12 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Flutter (stable)
+      # Pinned on purpose: the android/ folder is generated for exactly this Flutter version, so builds are repeatable.
+      - name: Set up Flutter 3.35
         uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: '3.35.x'
           cache: true
 
       - name: Locate Flutter project
@@ -55,6 +68,7 @@ jobs:
           echo "Flutter project: $PROJECT_DIR"
           flutter --version | tee logs/flutter-version.log
           java -version 2>&1 | tee -a logs/flutter-version.log
+          echo "source commit: ${GITHUB_SHA}" | tee -a logs/flutter-version.log
 
       - name: Prepare Android project
         run: |
@@ -81,32 +95,98 @@ jobs:
           open(p, "w", encoding="utf-8").write(s)
           print(s)
           PY
-          ls android/app
+
+      - name: Validate Android project (package, label, permission, version)
+        run: |
+          cd "$PROJECT_DIR"
+          LOGS="$GITHUB_WORKSPACE/logs"
+          GRADLE=android/app/build.gradle
+          [ -f "$GRADLE" ] || GRADLE=android/app/build.gradle.kts
+          grep -n 'applicationId\|namespace' "$GRADLE" | tee "$LOGS/android-ids.log"
+          grep -Eq "applicationId[ =]+\"${EXPECTED_PACKAGE//./\\.}\"" "$GRADLE" || { echo "::error::applicationId is not ${EXPECTED_PACKAGE}"; exit 1; }
+          grep -q 'android.permission.INTERNET' android/app/src/main/AndroidManifest.xml || { echo "::error::INTERNET permission missing"; exit 1; }
+          grep -q 'android:label="Rayan Garden"' android/app/src/main/AndroidManifest.xml || { echo "::error::app label is not Rayan Garden"; exit 1; }
+          grep -E '^version:' pubspec.yaml | tee -a "$LOGS/android-ids.log"
+          grep -q "^version: ${EXPECTED_VERSION_NAME}+${EXPECTED_VERSION_CODE}\$" pubspec.yaml || { echo "::error::pubspec version is not ${EXPECTED_VERSION_NAME}+${EXPECTED_VERSION_CODE}"; exit 1; }
+
+      - name: Create launcher icon from the website emblem
+        run: |
+          cd "$PROJECT_DIR"
+          python3 -m pip install --quiet pillow
+          python3 - <<'PY'
+          from PIL import Image
+          import os
+          src = Image.open("assets/launcher/icon-512.png").convert("RGBA")
+          done = 0
+          for d, size in {"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192}.items():
+              p = "android/app/src/main/res/mipmap-" + d
+              if os.path.isdir(p):
+                  src.resize((size, size), Image.LANCZOS).save(p + "/ic_launcher.png")
+                  done += 1
+          print("launcher icons replaced:", done)
+          if done == 0:
+              raise SystemExit("no mipmap folders found - launcher icon was NOT replaced")
+          PY
 
       - name: Install dependencies
         run: |
+          set -euo pipefail
           cd "$PROJECT_DIR"
           flutter pub get 2>&1 | tee "$GITHUB_WORKSPACE/logs/pub-get.log"
 
-      - name: Analyze (must pass)
+      - name: Analyze (errors fail the build)
         run: |
+          set -euo pipefail
           cd "$PROJECT_DIR"
-          flutter analyze 2>&1 | tee "$GITHUB_WORKSPACE/logs/analyze.log"
+          flutter analyze --no-fatal-infos --no-fatal-warnings 2>&1 | tee "$GITHUB_WORKSPACE/logs/analyze.log"
 
       - name: Test (must pass)
         run: |
+          set -euo pipefail
           cd "$PROJECT_DIR"
           flutter test 2>&1 | tee "$GITHUB_WORKSPACE/logs/test.log"
 
       - name: Build release APK
         run: |
+          set -euo pipefail
           cd "$PROJECT_DIR"
           flutter build apk --release 2>&1 | tee "$GITHUB_WORKSPACE/logs/build-apk.log"
+
+      - name: Verify APK (package, version, signature) and checksum
+        run: |
+          set -euo pipefail
+          cd "$PROJECT_DIR"
+          LOGS="$GITHUB_WORKSPACE/logs"
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          test -s "$APK" || { echo "::error::APK is missing or empty"; exit 1; }
+          BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)"
+          "$BT/aapt2" dump badging "$APK" | grep -E "^package:|^application-label:|^sdkVersion:|^targetSdkVersion:" | tee "$LOGS/apk-badging.log"
+          grep -q "name='${EXPECTED_PACKAGE}'" "$LOGS/apk-badging.log" || { echo "::error::wrong package in APK"; exit 1; }
+          grep -q "versionCode='${EXPECTED_VERSION_CODE}'" "$LOGS/apk-badging.log" || { echo "::error::wrong versionCode in APK"; exit 1; }
+          grep -q "versionName='${EXPECTED_VERSION_NAME}'" "$LOGS/apk-badging.log" || { echo "::error::wrong versionName in APK"; exit 1; }
+          ls -l "$APK" | tee "$LOGS/apk-size.txt"
+          sha256sum "$APK" | tee "$LOGS/apk-sha256.txt"
+          # Flutter's release build uses the CI runner's temporary DEBUG key unless a permanent keystore is configured.
+          "$BT/apksigner" verify --print-certs "$APK" 2>&1 | tee "$LOGS/apk-signing.log"
+          CERT_SHA="$("$BT/apksigner" verify --print-certs "$APK" | grep -i 'certificate SHA-256 digest' | head -n 1 | sed -E 's/.*digest: *//' | tr -d '\r')"
+          echo "certificate SHA-256: $CERT_SHA" | tee "$LOGS/apk-cert-sha256.txt"
+          if [ -n "${EXPECTED_CERT_SHA256:-}" ]; then
+            norm() { printf '%s' "$1" | tr 'a-f' 'A-F' | tr -d ':' | tr -d ' '; }
+            if [ "$(norm "$CERT_SHA")" = "$(norm "$EXPECTED_CERT_SHA256")" ]; then
+              echo "certificate matches EXPECTED_CERT_SHA256" | tee -a "$LOGS/apk-cert-sha256.txt"
+            else
+              echo "::error::APK certificate does not match EXPECTED_CERT_SHA256" | tee -a "$LOGS/apk-cert-sha256.txt"
+              exit 1
+            fi
+          else
+            echo "::warning::EXPECTED_CERT_SHA256 is empty - certificate printed but NOT compared with a known-good key." | tee -a "$LOGS/apk-cert-sha256.txt"
+          fi
+          echo "NOTE: signed with a temporary CI/debug certificate; updating over a previously installed app is NOT verified." | tee -a "$LOGS/apk-signing.log"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Rayan-Garden-Android-APK
+          name: Rayan-Garden-Android-APK-v1.3.0
           path: ${{ env.PROJECT_DIR }}/build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
 

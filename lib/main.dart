@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'app.dart';
+import 'core/app_controller.dart';
+import 'data/api.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const RayanGardenApp());
+  runApp(RayanApp(api: HttpApi(), store: SharedPrefsStore()));
 }

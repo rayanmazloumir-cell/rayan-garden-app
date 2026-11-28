@@ -1,65 +1,89 @@
 import 'package:flutter/material.dart';
-import 'core/theme/app_theme.dart';
-import 'core/network/api_client.dart';
-import 'screens/home/home_screen.dart';
-import 'screens/services/services_screen.dart';
-import 'screens/booking/booking_screen.dart';
-import 'screens/track/track_screen.dart';
-import 'screens/settings/settings_screen.dart';
-import 'screens/vip/vip_screen.dart';
+import 'core/app_controller.dart';
+import 'core/theme.dart';
+import 'data/api.dart';
+import 'screens/about_screen.dart';
+import 'screens/booking_screen.dart';
+import 'screens/home_screen.dart';
+import 'screens/services_screen.dart';
+import 'screens/track_screen.dart';
 
-class RayanGardenApp extends StatefulWidget {
-  const RayanGardenApp({super.key, this.api});
-  final RgApiClient? api;
+class RayanApp extends StatefulWidget {
+  const RayanApp({super.key, required this.api, this.controller, this.store});
+  final Api api;
+  final AppController? controller;
+  final PrefsStore? store;
+
   @override
-  State<RayanGardenApp> createState() => _RayanGardenAppState();
+  State<RayanApp> createState() => _RayanAppState();
 }
 
-class _RayanGardenAppState extends State<RayanGardenApp> {
-  int index = 0;
-  bool english = false;
-  final navigatorKey = GlobalKey<NavigatorState>();
-  late final RgApiClient api = widget.api ?? RgApiClient();
+class _RayanAppState extends State<RayanApp> {
+  late final AppController _app;
+  late final ServicesModel _services;
+
+  @override
+  void initState() {
+    super.initState();
+    _app = widget.controller ?? AppController(store: widget.store);
+    _app.load();
+    _services = ServicesModel(widget.api)..load();
+  }
+
+  @override
+  void dispose() {
+    _services.dispose();
+    if (widget.controller == null) _app.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final pages = [
-      HomeScreen(
-        api: api,
-        english: english,
-        onBook: () => setState(() => index = 2),
-        onServices: () => setState(() => index = 1),
-        onVip: () => navigatorKey.currentState!.push(MaterialPageRoute<void>(builder: (_) => VipScreen(english: english, onBook: () { navigatorKey.currentState!.pop(); setState(() => index = 2); }))),
-      ),
-      ServicesScreen(api: api, english: english, onBook: () => setState(() => index = 2)),
-      BookingScreen(api: api, english: english),
-      TrackScreen(api: api, english: english),
-      SettingsScreen(english: english, onLanguageChanged: (value) => setState(() => english = value)),
-    ];
-    return MaterialApp(
-      title: 'Rayan Garden',
-      navigatorKey: navigatorKey,
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.light,
-      locale: Locale(english ? 'en' : 'fa'),
-      home: Directionality(
-        textDirection: english ? TextDirection.ltr : TextDirection.rtl,
-        child: Scaffold(
-          body: SafeArea(child: IndexedStack(index: index, children: pages)),
-          bottomNavigationBar: NavigationBar(
-            selectedIndex: index,
-            backgroundColor: Colors.white.withAlpha(245),
-            indicatorColor: const Color(0x22A38746),
-            onDestinationSelected: (value) => setState(() => index = value),
-            destinations: [
-              NavigationDestination(icon: const Icon(Icons.home_outlined), selectedIcon: const Icon(Icons.home), label: english ? 'Home' : 'خانه'),
-              NavigationDestination(icon: const Icon(Icons.auto_awesome_mosaic_outlined), selectedIcon: const Icon(Icons.auto_awesome_mosaic), label: english ? 'Services' : 'خدمات'),
-              NavigationDestination(icon: const Icon(Icons.calendar_month_outlined), selectedIcon: const Icon(Icons.calendar_month), label: english ? 'Booking' : 'رزرو'),
-              NavigationDestination(icon: const Icon(Icons.receipt_long_outlined), selectedIcon: const Icon(Icons.receipt_long), label: english ? 'Tracking' : 'پیگیری'),
-              NavigationDestination(icon: const Icon(Icons.info_outline), selectedIcon: const Icon(Icons.info), label: english ? 'More' : 'بیشتر'),
-            ],
-          ),
+    return ListenableBuilder(
+      listenable: _app,
+      builder: (context, _) => MaterialApp(
+        title: 'Rayan Garden',
+        debugShowCheckedModeBanner: false,
+        theme: buildTheme(),
+        builder: (context, child) => Directionality(
+          textDirection: _app.isFa ? TextDirection.rtl : TextDirection.ltr,
+          child: child ?? const SizedBox.shrink(),
         ),
+        home: _Shell(app: _app, api: widget.api, services: _services),
+      ),
+    );
+  }
+}
+
+class _Shell extends StatelessWidget {
+  const _Shell({required this.app, required this.api, required this.services});
+  final AppController app;
+  final Api api;
+  final ServicesModel services;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: IndexedStack(
+        index: app.tab,
+        children: [
+          HomeScreen(app: app, services: services),
+          ServicesScreen(app: app, services: services),
+          BookingScreen(app: app, api: api, services: services),
+          TrackScreen(app: app, api: api),
+          AboutScreen(app: app),
+        ],
+      ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: app.tab,
+        onDestinationSelected: app.goTab,
+        destinations: [
+          NavigationDestination(icon: const Icon(Icons.home_outlined), selectedIcon: const Icon(Icons.home), label: app.t('خانه', 'Home')),
+          NavigationDestination(icon: const Icon(Icons.photo_camera_outlined), selectedIcon: const Icon(Icons.photo_camera), label: app.t('خدمات', 'Services')),
+          NavigationDestination(icon: const Icon(Icons.event_available_outlined), selectedIcon: const Icon(Icons.event_available), label: app.t('رزرو', 'Book')),
+          NavigationDestination(icon: const Icon(Icons.search), selectedIcon: const Icon(Icons.manage_search), label: app.t('پیگیری', 'Track')),
+          NavigationDestination(icon: const Icon(Icons.info_outline), selectedIcon: const Icon(Icons.info), label: app.t('درباره', 'About')),
+        ],
       ),
     );
   }
