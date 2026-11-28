@@ -170,6 +170,25 @@ void main() {
     expect(find.text('انتخاب روز و ساعت'), findsOneWidget);
   });
 
+  testWidgets('lost connection while sending warns that the request may have arrived and lets the user retry', (t) async {
+    final api = FakeApi();
+    api.bookError = const ApiException(ApiErrorKind.network);
+    final app = await pumpApp(t, api);
+    app.startBooking(serviceId: 'wedding');
+    await t.pumpAndSettle();
+    await tapKey(t, 'day-${isoDate(DateTime.now())}');
+    await tapKey(t, 'slot-10:00');
+    await tapKey(t, 'next');
+    await t.enterText(find.byKey(const Key('name')), 'علی رضایی');
+    await t.enterText(find.byKey(const Key('phone')), '09123456789');
+    await t.pumpAndSettle();
+    await tapKey(t, 'next');
+    await tapKey(t, 'submit');
+    expect(api.bookCalls, 1, reason: 'no automatic retry');
+    expect(find.textContaining('ممکن است درخواست ثبت شده باشد'), findsOneWidget);
+    expect(t.widget<FilledButton>(find.byKey(const Key('submit'))).onPressed, isNotNull);
+  });
+
   Future<void> fillDetails(WidgetTester t, {String phone = '09123456789'}) async {
     await t.enterText(find.byKey(const Key('name')), 'علی رضایی');
     await t.enterText(find.byKey(const Key('phone')), phone);

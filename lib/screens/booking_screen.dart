@@ -19,12 +19,22 @@ class BookingScreen extends StatefulWidget {
   State<BookingScreen> createState() => _BookingScreenState();
 }
 
-class _BookingScreenState extends State<BookingScreen> {
+class _BookingScreenState extends State<BookingScreen> with WidgetsBindingObserver {
   int _step = 0;
   Service? _service;
   String? _wantedId;
-  late final DateTime _today;
-  late final DateTime _lastDay;
+  // Always "now": the app can stay open across midnight, so these are not frozen at start-up.
+  DateTime get _today {
+    final n = DateTime.now();
+    return DateTime(n.year, n.month, n.day);
+  }
+
+  DateTime get _lastDay {
+    final n = DateTime.now();
+    return DateTime(n.year, n.month, n.day + 120);
+  }
+
+  late DateTime _dayStamp;
   late int _y;
   late int _m;
   DateTime? _date;
@@ -49,19 +59,47 @@ class _BookingScreenState extends State<BookingScreen> {
   @override
   void initState() {
     super.initState();
-    final now = DateTime.now();
-    _today = DateTime(now.year, now.month, now.day);
-    _lastDay = DateTime(now.year, now.month, now.day + 120);
-    final j = gToJ(_today.year, _today.month, _today.day);
+    _dayStamp = _today;
+    final j = gToJ(_dayStamp.year, _dayStamp.month, _dayStamp.day);
     _y = j[0];
     _m = j[1];
     _seenNonce = app.bookingNonce;
+    WidgetsBinding.instance.addObserver(this);
     app.addListener(_onApp);
     widget.services.addListener(_onServices);
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refreshDay();
+  }
+
+  /// After the day changed (app left open overnight): show the current month again and drop a chosen day that is now in the past.
+  void _refreshDay() {
+    if (!mounted) return;
+    final t = _today;
+    if (sameDay(t, _dayStamp)) return;
+    _dayStamp = t;
+    setState(() {
+      final j = gToJ(t.year, t.month, t.day);
+      _y = j[0];
+      _m = j[1];
+      final d = _date;
+      if (d != null && d.isBefore(t)) {
+        _date = null;
+        _time = null;
+        _slots = null;
+        _slotsError = null;
+        _slotsLoading = false;
+        _slotToken++;
+        if (_result == null && _step > 1) _step = 1;
+      }
+    });
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     app.removeListener(_onApp);
     widget.services.removeListener(_onServices);
     _name.dispose();
@@ -482,8 +520,20 @@ class _BookingScreenState extends State<BookingScreen> {
         app.t('با ثبت، این زمان تا ۲۴ ساعت برای شما نگه داشته می‌شود. رزرو پس از تماس ما و پرداخت بیعانه قطعی می‌شود.', 'Once sent, this time is held for you for 24 hours. The booking is confirmed after we contact you and the deposit is paid.'),
         style: const TextStyle(color: C.muted, height: 1.7, fontSize: 13.5),
       ),
-      if (_submitError != null) ...[const SizedBox(height: 12), ErrorBox(message: errorText(app, _submitError!))],
+      if (_submitError != null) ...[const SizedBox(height: 12), ErrorBox(message: _submitErrorText())],
     ]);
+  }
+
+  /// A lost connection or timeout while sending may still have reached the server, so say so instead of inviting a blind retry.
+  String _submitErrorText() {
+    final k = _submitError!;
+    if (k == ApiErrorKind.network) {
+      return app.t(
+        'پاسخی از سرور نرسید. ممکن است درخواست ثبت شده باشد. پیش از ارسال دوباره، اتصال اینترنت را بررسی کنید و با تماس تلفنی یا بخش «پیگیری» مطمئن شوید.',
+        'No answer from the server. Your request may already have been received. Before sending again, check your connection and confirm by phone or in the Track tab.',
+      );
+    }
+    return errorText(app, k);
   }
 
   Widget _navRow() {

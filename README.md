@@ -18,7 +18,8 @@ and contains no passwords or API keys. Only the public API is used: `https://ray
 ## Build the APK with GitHub Actions
 1. Put the contents of this folder at the root of the repository (release branch `release/v1.3.0`). The workflow is `.github/workflows/main.yml`.
 2. Actions -> "Build Rayan Garden Android APK" -> Run workflow.
-3. Download the artifact `Rayan-Garden-Android-APK-v1.3.0`. Logs (`Rayan-Garden-Build-Logs`) are uploaded even if a step fails.
+   Option `side_by_side` (default off): builds a test APK with package `com.rayangarden.rayan_garden.test` and label "Rayan Garden Test", which installs NEXT TO an already installed Rayan Garden without touching it. The real package is built when the option is off (and on every push).
+3. Download the artifact `Rayan-Garden-Android-APK-v1.3.0` (`Rayan-Garden-Android-APK-v1.3.0-test` for the side-by-side build). Logs (`Rayan-Garden-Build-Logs`) are uploaded even if a step fails.
 
 The workflow regenerates the `android/` folder for the CI Flutter version (it is not stored here on purpose),
 adds the INTERNET permission, sets the launcher icon from the website emblem, then runs
