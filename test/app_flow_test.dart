@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rayan_garden/app.dart';
 import 'package:rayan_garden/core/app_controller.dart';
@@ -264,12 +265,27 @@ void main() {
   });
 
   testWidgets('call and website buttons do not crash (snackbar when the link cannot open)', (t) async {
+    // The real url_launcher plugin does not exist in `flutter test`: its platform-channel reply is
+    // never delivered inside the fake-async test zone, so the app waits forever and no snackbar
+    // appears. Answer the channel like a phone that cannot open the link ("false") and record
+    // which links the app tried to open.
+    final launched = <String>[];
+    const channel = MethodChannel('plugins.flutter.io/url_launcher');
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
+      final args = call.arguments;
+      if (args is Map && args['url'] is String) launched.add(args['url'] as String);
+      return false;
+    });
+    addTearDown(() => t.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null));
+
     final app = await pumpApp(t, FakeApi());
     app.goTab(4);
     await t.pumpAndSettle();
     await tapKey(t, 'c-call');
+    expect(launched, ['tel:09126605578']);
     expect(find.text('باز کردن ممکن نشد.'), findsOneWidget);
     await tapKey(t, 'about-site');
+    expect(launched.last, 'https://rayangarden.com');
     expect(find.byKey(const Key('about-site')), findsOneWidget);
   });
 }
