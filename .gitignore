@@ -15,3 +15,7 @@ android/
 *.keystore
 key.properties
 *.env
+*.p12
+*.pem
+__pycache__/
+dist/

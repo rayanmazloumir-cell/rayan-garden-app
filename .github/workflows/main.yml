@@ -7,6 +7,10 @@ on:
         description: 'Test build that installs NEXT TO the installed app (package com.rayangarden.rayan_garden.test, label "Rayan Garden Test"). Leave OFF to build the real package.'
         type: boolean
         default: false
+      require_release_key:
+        description: 'OFFICIAL build: fail unless the permanent release key is configured in GitHub Secrets (never falls back to the debug key).'
+        type: boolean
+        default: false
   push:
     branches:
       - main
@@ -24,10 +28,13 @@ env:
   EXPECTED_PACKAGE: com.rayangarden.rayan_garden
   EXPECTED_VERSION_NAME: 1.3.0
   EXPECTED_VERSION_CODE: '13'
-  # Optional: SHA-256 of the signing certificate the APK must carry.
-  # Leave empty until the 1.2.0 key is recovered or a permanent release key exists.
-  # When empty the certificate is printed but not compared, and a warning is emitted.
-  EXPECTED_CERT_SHA256: ''
+  # versionCode of the last OFFICIAL release already installed on users' phones (1.2.0+12).
+  # The build fails unless pubspec's versionCode is higher. Raise it after every official release.
+  LAST_RELEASED_VERSION_CODE: '12'
+  # SHA-256 of the permanent signing certificate (public value, not a secret).
+  # Set it as a repository VARIABLE named EXPECTED_CERT_SHA256 after the first build with the permanent key.
+  # Official builds signed with the permanent key must match it; while empty a warning is printed.
+  EXPECTED_CERT_SHA256: ${{ vars.EXPECTED_CERT_SHA256 }}
 
 jobs:
   build:
@@ -59,10 +66,16 @@ jobs:
       - name: Select build variant
         env:
           SIDE_BY_SIDE: ${{ github.event.inputs.side_by_side }}
+          REQUIRE_KEY: ${{ github.event.inputs.require_release_key }}
         run: |
           set -euo pipefail
+          if [ "${SIDE_BY_SIDE:-}" = "true" ] && [ "${REQUIRE_KEY:-}" = "true" ]; then
+            echo "::error::side_by_side (test) and require_release_key (official) cannot be combined."
+            exit 1
+          fi
           if [ "${SIDE_BY_SIDE:-}" = "true" ]; then
             {
+              echo "VARIANT=test"
               echo "APP_PACKAGE=${EXPECTED_PACKAGE}.test"
               echo "APP_LABEL=Rayan Garden Test"
               echo "ARTIFACT_NAME=Rayan-Garden-Android-APK-v${EXPECTED_VERSION_NAME}-test"
@@ -70,6 +83,7 @@ jobs:
             echo "::notice::SIDE-BY-SIDE TEST BUILD: package ${EXPECTED_PACKAGE}.test (installs next to the installed app)"
           else
             {
+              echo "VARIANT=official"
               echo "APP_PACKAGE=${EXPECTED_PACKAGE}"
               echo "APP_LABEL=Rayan Garden"
               echo "ARTIFACT_NAME=Rayan-Garden-Android-APK-v${EXPECTED_VERSION_NAME}"
@@ -162,6 +176,8 @@ jobs:
           grep -q "android:label=\"${APP_LABEL}\"" android/app/src/main/AndroidManifest.xml || { echo "::error::app label is not ${APP_LABEL}"; exit 1; }
           grep -E '^version:' pubspec.yaml | tee -a "$LOGS/android-ids.log"
           grep -q "^version: ${EXPECTED_VERSION_NAME}+${EXPECTED_VERSION_CODE}\$" pubspec.yaml || { echo "::error::pubspec version is not ${EXPECTED_VERSION_NAME}+${EXPECTED_VERSION_CODE}"; exit 1; }
+          # An update only installs over the previous release when versionCode is higher.
+          [ "${EXPECTED_VERSION_CODE}" -gt "${LAST_RELEASED_VERSION_CODE}" ] || { echo "::error::versionCode ${EXPECTED_VERSION_CODE} must be higher than the last released ${LAST_RELEASED_VERSION_CODE}"; exit 1; }
 
       - name: Create launcher icon from the website emblem
         run: |
@@ -186,6 +202,12 @@ jobs:
               raise SystemExit("no mipmap folders found - launcher icon was NOT replaced")
           PY
 
+      - name: Test signing helper
+        run: |
+          set -euo pipefail
+          cd "$PROJECT_DIR"
+          python3 -I tool/test_inject_signing.py 2>&1 | tee "$GITHUB_WORKSPACE/logs/signing-helper-test.log"
+
       - name: Install dependencies
         run: |
           set -euo pipefail
@@ -205,6 +227,50 @@ jobs:
           set -euo pipefail
           cd "$PROJECT_DIR"
           flutter test 2>&1 | tee "$GITHUB_WORKSPACE/logs/test.log"
+
+      - name: Configure signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          REQUIRE_KEY: ${{ github.event.inputs.require_release_key }}
+        run: |
+          set -euo pipefail
+          cd "$PROJECT_DIR"
+          if [ "$VARIANT" = "test" ]; then
+            echo "SIGNING_MODE=test-debug" >> "$GITHUB_ENV"
+            echo "::notice::Test build: signed with the runner's temporary debug key by design."
+            exit 0
+          fi
+          if [ -n "${KEYSTORE_BASE64:-}" ] && [ -n "${KEYSTORE_PASSWORD:-}" ] && [ -n "${KEY_ALIAS:-}" ] && [ -n "${KEY_PASSWORD:-}" ]; then
+            # key.properties is a Java properties file: a backslash or newline in a value would be mangled silently.
+            for V in "$KEYSTORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD"; do
+              case "$V" in
+                *\\*|*$'\n'*) echo "::error::a signing secret contains a backslash or a newline, which key.properties cannot store. Choose a value without them."; exit 1 ;;
+              esac
+            done
+            printf '%s' "$KEYSTORE_BASE64" | base64 -d > android/rayan-release.jks
+            test -s android/rayan-release.jks || { echo "::error::ANDROID_KEYSTORE_BASE64 decoded to an empty file"; exit 1; }
+            {
+              printf 'storeFile=%s\n' "$PWD/android/rayan-release.jks"
+              printf 'storePassword=%s\n' "$KEYSTORE_PASSWORD"
+              printf 'keyAlias=%s\n' "$KEY_ALIAS"
+              printf 'keyPassword=%s\n' "$KEY_PASSWORD"
+            } > android/key.properties
+            chmod 600 android/key.properties android/rayan-release.jks
+            GRADLE=android/app/build.gradle.kts
+            [ -f "$GRADLE" ] || GRADLE=android/app/build.gradle
+            python3 -I tool/inject_signing.py "$GRADLE"
+            echo "SIGNING_MODE=release" >> "$GITHUB_ENV"
+            echo "Release signing configured (values are never printed)."
+          elif [ "${REQUIRE_KEY:-}" = "true" ]; then
+            echo "::error::require_release_key is on but the four signing secrets (ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD) are not all set. Refusing to build an official APK with the debug key."
+            exit 1
+          else
+            echo "SIGNING_MODE=debug" >> "$GITHUB_ENV"
+            echo "::warning::No permanent release key configured: this APK is signed with the runner's temporary debug key. It can be installed for testing only, and a later build can NOT update it."
+          fi
 
       - name: Build release APK
         run: |
@@ -235,25 +301,49 @@ jobs:
           "$BT/apksigner" verify --print-certs "$APK" 2>&1 | tee "$LOGS/apk-signing.log"
           CERT_SHA="$(sed -nE 's/.*certificate SHA-256 digest: *//Ip' "$LOGS/apk-signing.log" | tr -d '\r' | sed -n 1p)"
           [ -n "$CERT_SHA" ] || { echo "::error::could not read the certificate SHA-256 from apksigner output"; exit 1; }
-          echo "certificate SHA-256: $CERT_SHA" | tee "$LOGS/apk-cert-sha256.txt"
-          if [ -n "${EXPECTED_CERT_SHA256:-}" ]; then
-            norm() { printf '%s' "$1" | tr 'a-f' 'A-F' | tr -d ':' | tr -d ' '; }
-            if [ "$(norm "$CERT_SHA")" = "$(norm "$EXPECTED_CERT_SHA256")" ]; then
-              echo "certificate matches EXPECTED_CERT_SHA256" | tee -a "$LOGS/apk-cert-sha256.txt"
-            else
-              echo "::error::APK certificate does not match EXPECTED_CERT_SHA256" | tee -a "$LOGS/apk-cert-sha256.txt"
+          echo "signing mode: ${SIGNING_MODE:-unknown}" | tee "$LOGS/apk-cert-sha256.txt"
+          echo "certificate SHA-256: $CERT_SHA" | tee -a "$LOGS/apk-cert-sha256.txt"
+          norm() { printf '%s' "$1" | tr 'a-f' 'A-F' | tr -d ':' | tr -d ' '; }
+          if [ "${SIGNING_MODE:-}" = "release" ]; then
+            if grep -q 'CN=Android Debug' "$LOGS/apk-signing.log"; then
+              echo "::error::release signing was configured but the APK still carries the Android debug certificate" | tee -a "$LOGS/apk-cert-sha256.txt"
               exit 1
             fi
+            if [ -n "${EXPECTED_CERT_SHA256:-}" ]; then
+              if [ "$(norm "$CERT_SHA")" = "$(norm "$EXPECTED_CERT_SHA256")" ]; then
+                echo "certificate matches EXPECTED_CERT_SHA256" | tee -a "$LOGS/apk-cert-sha256.txt"
+              else
+                echo "::error::APK certificate does not match EXPECTED_CERT_SHA256" | tee -a "$LOGS/apk-cert-sha256.txt"
+                exit 1
+              fi
+            else
+              echo "::warning::EXPECTED_CERT_SHA256 is not set. Save the digest above as the repository variable EXPECTED_CERT_SHA256 so every later official build is checked against it." | tee -a "$LOGS/apk-cert-sha256.txt"
+            fi
           else
-            echo "::warning::EXPECTED_CERT_SHA256 is empty - certificate printed but NOT compared with a known-good key." | tee -a "$LOGS/apk-cert-sha256.txt"
+            echo "::warning::Debug-key APK (${SIGNING_MODE:-unknown}): for testing only; it cannot update an installed app signed with another key and a later build cannot update it." | tee -a "$LOGS/apk-cert-sha256.txt"
           fi
-          echo "NOTE: signed with a temporary CI/debug certificate; updating over a previously installed app is NOT verified." | tee -a "$LOGS/apk-signing.log"
+          # Deliverables: the APK (named by version and signing mode) and its SHA-256.
+          case "${SIGNING_MODE:-}" in
+            release) TAG=release-signed ;;
+            test-debug) TAG=test-debug-signed ;;
+            *) TAG=DEBUG-SIGNED-NOT-FOR-RELEASE ;;
+          esac
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          OUTAPK="Rayan-Garden-${EXPECTED_VERSION_NAME}+${EXPECTED_VERSION_CODE}-${VARIANT}-${TAG}.apk"
+          cp "$APK" "$GITHUB_WORKSPACE/dist/$OUTAPK"
+          (cd "$GITHUB_WORKSPACE/dist" && sha256sum "$OUTAPK" | tee "$OUTAPK.sha256")
+
+      - name: Remove signing material
+        if: always()
+        run: |
+          set -euo pipefail
+          if [ -n "${PROJECT_DIR:-}" ]; then rm -f "$PROJECT_DIR/android/rayan-release.jks" "$PROJECT_DIR/android/key.properties"; fi
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: ${{ env.ARTIFACT_NAME }}
-          path: ${{ env.PROJECT_DIR }}/build/app/outputs/flutter-apk/app-release.apk
+          path: dist/
           if-no-files-found: error
           retention-days: 14
 

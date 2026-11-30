@@ -31,3 +31,6 @@ Everything: the project could not be compiled or run where it was written.
 - Booking: the calendar uses the current day (not the day the screen was created) and refreshes when the app returns to the foreground after midnight; a chosen day that has become past is cleared.
 - Booking: a lost connection / timeout while sending now warns that the request may already have been received (check by phone or in Track) instead of suggesting a blind retry. Still one request per tap, no automatic retry.
 - Test added for that message.
+
+## Signing and updates (added after r3)
+See `docs/UPDATES-AND-SIGNING.md`. Helper: `tool/inject_signing.py` (tests: `tool/test_inject_signing.py`). No keys or secrets are stored in the repository.
