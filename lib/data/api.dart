@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 
-enum ApiErrorKind { network, taken, rate, invalid, notFound, server }
+enum ApiErrorKind { network, taken, rate, invalid, conflict, notFound, server }
 
 class ApiException implements Exception {
   const ApiException(this.kind);
@@ -41,9 +41,11 @@ class BookingResult {
 }
 
 class TrackResult {
-  const TrackResult({required this.ref, required this.serviceFa, required this.serviceEn, required this.date, required this.jdate, required this.start, required this.end, required this.status, this.depositAmount = 0});
+  const TrackResult({required this.ref, required this.serviceFa, required this.serviceEn, required this.date, required this.jdate, required this.start, required this.end, required this.status, this.depositAmount = 0, this.bookingType = 'standard', this.vipDetails});
   final String ref, serviceFa, serviceEn, date, jdate, start, end, status;
   final int depositAmount;
+  final String bookingType;
+  final Map<String, dynamic>? vipDetails;
 }
 
 /// The only way the app talks to the website. Production uses [HttpApi]; tests use a fake.
@@ -59,6 +61,9 @@ abstract class Api {
     required String notes,
     required String lang,
     required int elapsedMs,
+    String? idempotencyKey,
+    String bookingType = 'standard',
+    Map<String, dynamic>? vipDetails,
   });
   Future<TrackResult> track(String ref, String phone);
 }
@@ -88,6 +93,7 @@ class HttpApi implements Api {
     } catch (_) {}
     if (r.statusCode == 200 && j != null && j['ok'] == true) return j;
     final e = j == null ? null : j['error'];
+    if (e == 'idempotency_conflict') throw const ApiException(ApiErrorKind.conflict);
     if (r.statusCode == 409 || e == 'taken') throw const ApiException(ApiErrorKind.taken);
     if (r.statusCode == 429 || e == 'rate') throw const ApiException(ApiErrorKind.rate);
     if (r.statusCode == 404 || e == 'notfound') throw const ApiException(ApiErrorKind.notFound);
@@ -130,10 +136,14 @@ class HttpApi implements Api {
     required String notes,
     required String lang,
     required int elapsedMs,
+    String? idempotencyKey,
+    String bookingType = 'standard',
+    Map<String, dynamic>? vipDetails,
   }) async {
     final body = jsonEncode({
       'service': service, 'date': date, 'time': time, 'name': name, 'phone': phone,
       'notes': notes, 'lang': lang, 'website': '', 'elapsed': elapsedMs,
+      'idempotency_key': idempotencyKey, 'booking_type': bookingType, 'vip_details': vipDetails,
     });
     final j = await _send(() => _client.post(Uri.parse('$base/book.php'), headers: {..._headers, 'Content-Type': 'application/json'}, body: body));
     final pay = j['pay_url'];
@@ -160,6 +170,8 @@ class HttpApi implements Api {
       end: '${j['end'] ?? ''}',
       status: '${j['status'] ?? ''}',
       depositAmount: (j['deposit_amount'] as num?)?.toInt() ?? 0,
+      bookingType: '${j['booking_type'] ?? 'standard'}',
+      vipDetails: j['vip_details'] is Map ? Map<String, dynamic>.from(j['vip_details'] as Map) : null,
     );
   }
 }

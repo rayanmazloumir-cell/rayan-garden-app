@@ -36,6 +36,9 @@ class FakeApi implements Api {
     required String notes,
     required String lang,
     required int elapsedMs,
+    String? idempotencyKey,
+    String bookingType = 'standard',
+    Map<String, dynamic>? vipDetails,
   }) {
     bookCalls++;
     final err = bookError;

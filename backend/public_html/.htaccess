@@ -1,0 +1,30 @@
+# Rayan Garden — Apache/LiteSpeed (DirectAdmin)
+DirectoryIndex index.html index.php
+ErrorDocument 404 /404.html
+Options -Indexes
+<IfModule mod_rewrite.c>
+RewriteEngine On
+# secondary domain -> main domain
+RewriteCond %{HTTP_HOST} ^(www\.)?rayan-garden\.ir$ [NC]
+RewriteRule ^(.*)$ https://rayangarden.com/$1 [R=301,L]
+# www -> bare, and force https (enable only after SSL is active)
+RewriteCond %{HTTP_HOST} ^www\.rayangarden\.com$ [NC]
+RewriteRule ^(.*)$ https://rayangarden.com/$1 [R=301,L]
+RewriteCond %{HTTPS} off
+RewriteCond %{HTTP_HOST} ^rayangarden\.com$ [NC]
+RewriteRule ^(.*)$ https://rayangarden.com/$1 [R=301,L]
+</IfModule>
+<IfModule mod_headers.c>
+Header always set X-Content-Type-Options "nosniff"
+Header always set Referrer-Policy "strict-origin-when-cross-origin"
+Header always set X-Frame-Options "SAMEORIGIN"
+</IfModule>
+<IfModule mod_deflate.c>
+AddOutputFilterByType DEFLATE text/html text/css application/javascript application/json image/svg+xml
+</IfModule>
+<IfModule mod_expires.c>
+ExpiresActive On
+ExpiresByType image/jpeg "access plus 6 months"
+ExpiresByType text/css "access plus 1 month"
+ExpiresByType application/javascript "access plus 1 month"
+</IfModule>

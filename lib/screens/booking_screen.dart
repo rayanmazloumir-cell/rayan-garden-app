@@ -50,6 +50,7 @@ class _BookingScreenState extends State<BookingScreen> with WidgetsBindingObserv
   bool _vip = false;
   DateTime? _formOpened;
   bool _submitting = false;
+  String? _idempotencyKey;
   ApiErrorKind? _submitError;
   BookingResult? _result;
   int _seenNonce = 0;
@@ -148,6 +149,7 @@ class _BookingScreenState extends State<BookingScreen> with WidgetsBindingObserv
       _result = null;
       _submitError = null;
       _submitting = false;
+      _idempotencyKey = null;
       _showErrors = false;
       _formOpened = null;
       _vip = vip;
@@ -167,6 +169,7 @@ class _BookingScreenState extends State<BookingScreen> with WidgetsBindingObserv
         _slotToken++;
       }
       _service = s;
+      _idempotencyKey = null;
       _submitError = null;
     });
   }
@@ -175,6 +178,7 @@ class _BookingScreenState extends State<BookingScreen> with WidgetsBindingObserv
     setState(() {
       _date = d;
       _time = null;
+      _idempotencyKey = null;
       _submitError = null;
     });
     await _loadSlots();
@@ -257,6 +261,8 @@ class _BookingScreenState extends State<BookingScreen> with WidgetsBindingObserv
     });
     final opened = _formOpened ?? DateTime.now();
     final elapsed = DateTime.now().difference(opened).inMilliseconds;
+    final now = DateTime.now();
+    _idempotencyKey ??= 'rg-${now.microsecondsSinceEpoch.toRadixString(36)}-${now.millisecondsSinceEpoch.toRadixString(36)}';
     try {
       final r = await widget.api.book(
         service: svc.id,
@@ -267,6 +273,9 @@ class _BookingScreenState extends State<BookingScreen> with WidgetsBindingObserv
         notes: _notes.text.trim(),
         lang: app.isFa ? 'fa' : 'en',
         elapsedMs: elapsed,
+        idempotencyKey: _idempotencyKey,
+        bookingType: _vip ? 'vip' : 'standard',
+        vipDetails: _vip ? {'notes': _notes.text.trim()} : null,
       );
       if (!mounted) return;
       setState(() {
@@ -450,6 +459,7 @@ class _BookingScreenState extends State<BookingScreen> with WidgetsBindingObserv
           labelStyle: TextStyle(color: _time == s.time ? C.ivory : C.ink, fontWeight: FontWeight.w700),
           onSelected: (_) => setState(() {
             _time = s.time;
+            _idempotencyKey = null;
             _submitError = null;
           }),
         ),

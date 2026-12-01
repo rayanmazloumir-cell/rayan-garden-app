@@ -124,6 +124,7 @@ String errorText(AppController app, ApiErrorKind k) => switch (k) {
       ApiErrorKind.taken => app.t('این ساعت همین حالا رزرو شد. لطفاً ساعت دیگری انتخاب کنید.', 'This time was just taken. Please choose another time.'),
       ApiErrorKind.rate => app.t('تعداد درخواست‌ها زیاد است. کمی بعد دوباره تلاش کنید.', 'Too many requests. Please try again a little later.'),
       ApiErrorKind.invalid => app.t('اطلاعات واردشده معتبر نیست. موارد را بررسی کنید.', 'Some of the information is not valid. Please check it.'),
+      ApiErrorKind.conflict => app.t('این درخواست با اطلاعات دیگری قبلاً ثبت شده است. لطفاً رزرو را از بخش پیگیری بررسی کنید.', 'This request key was already used with different details. Check the booking in Track.'),
       ApiErrorKind.notFound => app.t('رزروی با این کد پیگیری و شماره موبایل پیدا نشد.', 'No booking found for this code and phone number.'),
       ApiErrorKind.server => app.t('خطای سرور. کمی بعد دوباره تلاش کنید.', 'Server error. Please try again shortly.'),
     };

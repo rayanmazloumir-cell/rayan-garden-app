@@ -1,0 +1,4 @@
+# internal files are only ever included by PHP, never opened from the web
+<FilesMatch "^(config|lib|bootstrap|integrations)\.php$">
+Require all denied
+</FilesMatch>

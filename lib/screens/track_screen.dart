@@ -149,6 +149,7 @@ class _TrackScreenState extends State<TrackScreen> {
         InfoRow(app.t('خدمت', 'Service'), name),
         InfoRow(app.t('روز', 'Day'), jd.isEmpty ? r.date : '$jd  (${r.date})'),
         InfoRow(app.t('ساعت', 'Time'), digits('${r.start} – ${r.end}', app.isFa)),
+        if (r.bookingType == 'vip') InfoRow(app.t('نوع رزرو', 'Booking type'), app.t('VIP', 'VIP')),
         InfoRow(app.t('وضعیت', 'Status'), statusText(app, r.status)),
         if (r.depositAmount > 0) InfoRow(app.t('بیعانه', 'Deposit'), digits('${r.depositAmount}', app.isFa)),
       ]),
