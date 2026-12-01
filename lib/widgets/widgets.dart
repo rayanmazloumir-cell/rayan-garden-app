@@ -35,6 +35,90 @@ Future<void> openUrl(BuildContext context, AppController app, String url) async 
   }
 }
 
+
+class GardenRoute {
+  const GardenRoute({required this.nameFa, required this.nameEn, required this.icon, required this.appUrl, required this.webUrl});
+  final String nameFa, nameEn, appUrl, webUrl;
+  final IconData icon;
+}
+
+List<GardenRoute> gardenRoutes() {
+  const lat = Contact.gardenLatitude;
+  const lng = Contact.gardenLongitude;
+  final destination = '$lat,$lng';
+  return [
+    GardenRoute(
+      nameFa: 'گوگل مپس', nameEn: 'Google Maps', icon: Icons.map_outlined,
+      appUrl: 'comgooglemaps://?daddr=$destination&directionsmode=driving',
+      webUrl: 'https://www.google.com/maps/dir/?api=1&destination=$destination',
+    ),
+    GardenRoute(
+      nameFa: 'نشان', nameEn: 'Neshan', icon: Icons.navigation_outlined,
+      appUrl: 'neshan://navigation?destination.latitude=$lat&destination.longitude=$lng',
+      webUrl: 'https://neshan.org/maps/@$lat,$lng,17z',
+    ),
+    GardenRoute(
+      nameFa: 'بلد', nameEn: 'Balad', icon: Icons.explore_outlined,
+      appUrl: 'balad://route?destination=$destination',
+      webUrl: 'https://balad.ir/?latitude=$lat&longitude=$lng',
+    ),
+    GardenRoute(
+      nameFa: 'ویز', nameEn: 'Waze', icon: Icons.directions_car_outlined,
+      appUrl: 'waze://?ll=${Uri.encodeComponent(destination)}&navigate=yes',
+      webUrl: 'https://www.waze.com/ul?ll=${Uri.encodeComponent(destination)}&navigate=yes',
+    ),
+  ];
+}
+
+Future<void> openGardenRoute(BuildContext context, AppController app, GardenRoute route) async {
+  var opened = false;
+  try {
+    opened = await launchUrl(Uri.parse(route.appUrl), mode: LaunchMode.externalApplication);
+  } catch (_) {
+    opened = false;
+  }
+  if (!opened) {
+    try {
+      opened = await launchUrl(Uri.parse(route.webUrl), mode: LaunchMode.externalApplication);
+    } catch (_) {
+      opened = false;
+    }
+  }
+  if (!opened && context.mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(app.t('باز کردن مسیریاب ممکن نشد.', 'Could not open the navigation app or web map.'))));
+  }
+}
+
+Future<void> showDirectionsPicker(BuildContext context, AppController app) async {
+  await showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    builder: (sheetContext) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(app.t('انتخاب مسیریاب', 'Choose navigation app'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: C.forest)),
+            ),
+          ),
+          ...gardenRoutes().map((route) => ListTile(
+                leading: Icon(route.icon, color: C.forest),
+                title: Text(app.t(route.nameFa, route.nameEn)),
+                subtitle: Text(app.t('باز کردن اپ و در صورت نبودن، نسخه وب', 'Open the app, or use the web fallback')),
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  openGardenRoute(context, app, route);
+                },
+              )),
+        ]),
+      ),
+    ),
+  );
+}
+
 String errorText(AppController app, ApiErrorKind k) => switch (k) {
       ApiErrorKind.network => app.t('ارتباط با سرور برقرار نشد. اینترنت خود را بررسی کنید و دوباره تلاش کنید.', 'Could not reach the server. Check your connection and try again.'),
       ApiErrorKind.taken => app.t('این ساعت همین حالا رزرو شد. لطفاً ساعت دیگری انتخاب کنید.', 'This time was just taken. Please choose another time.'),
@@ -179,7 +263,13 @@ class ContactButtons extends StatelessWidget {
         );
     return Wrap(spacing: 8, runSpacing: 8, children: [
       b('c-call', Icons.call_outlined, app.t('تماس تلفنی', 'Call'), Contact.phoneUri),
-      b('c-map', Icons.map_outlined, app.t('مسیریابی', 'Directions'), Contact.map),
+      OutlinedButton.icon(
+        key: const Key('c-map'),
+        style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44), padding: const EdgeInsets.symmetric(horizontal: 14)),
+        onPressed: () => showDirectionsPicker(context, app),
+        icon: const Icon(Icons.map_outlined, size: 18),
+        label: Text(app.t('مسیریابی', 'Directions')),
+      ),
       b('c-wa', Icons.chat_bubble_outline, app.t('واتساپ', 'WhatsApp'), Contact.whatsapp),
       b('c-ig', Icons.camera_alt_outlined, app.t('اینستاگرام', 'Instagram'), Contact.instagram),
       b('c-mail', Icons.mail_outline, app.t('ایمیل', 'E-mail'), Contact.emailUri),

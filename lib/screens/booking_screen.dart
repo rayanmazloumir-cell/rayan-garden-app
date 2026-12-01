@@ -610,6 +610,8 @@ class _BookingScreenState extends State<BookingScreen> with WidgetsBindingObserv
         const SizedBox(height: 10),
         OutlinedButton(key: const Key('done-new'), onPressed: () => _begin(null, false), child: Text(app.t('رزرو جدید', 'New booking'))),
         const SizedBox(height: 10),
+        OutlinedButton(key: const Key('done-directions'), onPressed: () => showDirectionsPicker(context, app), child: Text(app.t('مسیریابی به باغ', 'Directions to the garden'))),
+        const SizedBox(height: 10),
         OutlinedButton(key: const Key('done-call'), onPressed: () => openUrl(context, app, Contact.phoneUri), child: Text(app.t('تماس تلفنی', 'Call us'))),
       ]),
     );

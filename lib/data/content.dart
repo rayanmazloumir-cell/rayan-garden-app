@@ -37,6 +37,8 @@ class Contact {
   static const email = 'Rayan.Garden.ir@gmail.com';
   static const emailUri = 'mailto:Rayan.Garden.ir@gmail.com';
   static const map = 'https://maps.app.goo.gl/xgQ83dKfkBsaJPL26';
+  static const gardenLatitude = 36.329028;
+  static const gardenLongitude = 52.357389;
   static const website = 'https://rayangarden.com';
   static const addressFa = 'مازندران، آمل، کیلومتر ۱۲ جاده هراز، بعد از رستوران آریا، رزکه، دویست متر بعد از نگهبانی جنگلبانی، جادهٔ امامزاده هجده تن';
   static const addressEn = 'Mazandaran, Amol, km 12 of Haraz Road, after Arya Restaurant, Razkeh, 200 m past the forestry guard post, Emamzadeh Hejdah Tan road';
