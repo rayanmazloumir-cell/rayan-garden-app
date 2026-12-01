@@ -73,9 +73,7 @@ class HttpApi implements Api {
   final http.Client _client;
   final String base;
 
-  // A normal browser-style User-Agent: some hosting firewalls answer 403 to the bare default "Dart/x.y" agent.
   static const _headers = {
-    'User-Agent': 'Mozilla/5.0 (Linux; Android 14) RayanGardenApp/1.3.0',
     'Accept': 'application/json',
   };
 
