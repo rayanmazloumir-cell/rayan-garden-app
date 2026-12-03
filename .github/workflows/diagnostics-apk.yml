@@ -2,6 +2,9 @@ name: Rayan Garden Diagnostics APK
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - diagnostics-only
 
 permissions:
   contents: read
