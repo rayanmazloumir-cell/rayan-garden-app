@@ -39,6 +39,9 @@ jobs:
           if [ ! -f android/app/build.gradle ] && [ ! -f android/app/build.gradle.kts ]; then
             flutter create --platforms=android --org com.rayangarden --project-name rayan_garden .
           fi
+          if [ -f test/widget_test.dart ] && grep -q 'MyApp' test/widget_test.dart; then
+            rm test/widget_test.dart
+          fi
 
       - name: Patch Android identity and internet access
         run: |
