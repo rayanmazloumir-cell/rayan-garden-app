@@ -119,9 +119,9 @@ class ApiClient {
     return ApiResponse(json: json, rawBody: snippet, statusCode: status);
   }
 
-  /// Read-only connection check used by the in-app "Connection check" button.
-  /// It sends a few plain GET requests (redirects NOT followed) so the status,
-  /// server header and body of each can be compared. No header is faked.
+  /// Read-only connection check used by the diagnostics-only build.
+  /// It sends a few plain GET requests (redirects NOT followed) and never
+  /// prints cookie/token values or an unsanitized response body.
   Future<String> diagnose(String path) async {
     final base = Uri.parse('$_base$path');
     final host = base.host;
@@ -138,20 +138,22 @@ class ApiClient {
     for (final p in probes) {
       out.writeln('\n${p.label}\n  GET ${p.uri}');
       try {
+        final stopwatch = Stopwatch()..start();
         final req = http.Request('GET', p.uri)..followRedirects = false;
         req.headers.addAll(p.headers);
         final streamed = await _client.send(req).timeout(_timeout);
         final res = await http.Response.fromStream(streamed);
+        stopwatch.stop();
         out.writeln('  -> HTTP ${res.statusCode}');
-        for (final k in ['server', 'content-type', 'location', 'cf-ray', 'x-powered-by', 'via']) {
-          final v = res.headers[k];
-          if (v != null) out.writeln('  $k: $v');
+        out.writeln('  response_ms: ${stopwatch.elapsedMilliseconds}');
+        for (final k in ['content-type', 'server', 'location', 'via']) {
+          out.writeln('  $k: ${res.headers[k] ?? '-'}');
         }
-        final body = utf8
-            .decode(res.bodyBytes, allowMalformed: true)
-            .replaceAll(RegExp(r'\s+'), ' ')
-            .trim();
-        out.writeln('  body: ${body.length > 160 ? '${body.substring(0, 160)}…' : body}');
+        final hasCookie = res.headers.keys.any((k) => k.toLowerCase() == 'set-cookie');
+        out.writeln('  set-cookie-present: $hasCookie');
+        final body = utf8.decode(res.bodyBytes, allowMalformed: true);
+        out.writeln('  body-type: ${_diagnosticBodyType(res.headers['content-type'], body)}');
+        out.writeln('  body-preview: ${_safeDiagnosticPreview(body)}');
       } on TimeoutException {
         out.writeln('  -> timeout');
       } catch (e) {
@@ -162,6 +164,39 @@ class ApiClient {
   }
 
   void close() => _client.close();
+}
+
+String _diagnosticBodyType(String? contentType, String body) {
+  final trimmed = body.trim();
+  if (trimmed.isEmpty) return 'empty';
+  try {
+    jsonDecode(trimmed);
+    return 'json';
+  } on FormatException {
+    final type = contentType?.toLowerCase() ?? '';
+    if (type.contains('text/html') || trimmed.toLowerCase().contains('<html')) {
+      if (trimmed.contains('_dgjsc') || trimmed.contains('Redirecting')) {
+        return 'html-javascript-cookie-challenge';
+      }
+      return 'html';
+    }
+    return 'text-or-other';
+  }
+}
+
+String _safeDiagnosticPreview(String body) {
+  var safe = body.replaceAll(RegExp(r'\s+'), ' ').trim();
+  safe = safe.replaceAll(
+      RegExp(r'''(hval|exp|_dgjsc)\s*[=:]\s*["']?[^"' ;,<>]+''',
+          caseSensitive: false),
+      r'$1=[REDACTED]');
+  safe = safe.replaceAll(
+      RegExp(
+          r'''(["']?[^"'\s]*(?:token|secret|password|api[-_]?key|cookie)[^"']*["']?)\s*[:=]\s*["']?[^"' ;,<>]+''',
+          caseSensitive: false),
+      r'$1=[REDACTED]');
+  if (safe.length > 240) safe = '${safe.substring(0, 240)}…';
+  return safe.isEmpty ? '(empty)' : safe;
 }
 
 class _Probe {
